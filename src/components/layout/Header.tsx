@@ -20,8 +20,8 @@ export async function Header() {
     >
       <div className="mx-auto max-w-7xl flex items-center justify-between px-4 sm:px-6 h-14 md:h-16">
         {/* Logo */}
-        <Link href="/" className="group flex items-center">
-          <Image src="/Logos/mainLogo.png" alt="PROTUPA.GR" width={184} height={32} loading="eager" className="h-7 md:h-8 w-auto group-hover:opacity-80 transition-opacity" />
+        <Link href="/" className="group flex items-center min-w-0 shrink-0">
+          <Image src="/Logos/mainLogo.png" alt="PROTUPA.GR" width={184} height={32} loading="eager" className="h-6 sm:h-7 md:h-8 w-auto shrink-0 group-hover:opacity-80 transition-opacity" />
         </Link>
 
         {/* Desktop nav */}
@@ -35,23 +35,23 @@ export async function Header() {
         </nav>
 
         {/* Right side */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1 sm:gap-2 shrink-0">
           {user ? (
             <>
               <Link
                 href="/account"
-                className="hidden md:inline-flex px-4 py-2 font-bold uppercase tracking-wider text-xs transition-opacity hover:opacity-70"
+                className="site-header-desktop-account hidden whitespace-nowrap px-4 py-2 font-bold uppercase tracking-wider text-xs transition-opacity hover:opacity-70"
                 style={{ color: "#ffffff" }}
               >
                 {el.nav.account}
               </Link>
-              <SignOutButton />
+              <SignOutButton className="px-2 sm:px-4 py-2 rounded-full text-white hover:bg-white/10 font-medium text-xs sm:text-sm whitespace-nowrap cursor-pointer" />
             </>
           ) : (
             <>
               <Link
                 href="/signin"
-                className="hidden md:inline-flex px-4 py-2 font-bold uppercase tracking-wider text-xs transition-opacity hover:opacity-70"
+                className="site-header-desktop-account hidden whitespace-nowrap px-4 py-2 font-bold uppercase tracking-wider text-xs transition-opacity hover:opacity-70"
                 style={{ color: "#ffffff" }}
               >
                 {el.nav.signin}
@@ -64,7 +64,7 @@ export async function Header() {
               </Link>
             </>
           )}
-          <MobileNav />
+          <MobileNav signedIn={!!user} />
         </div>
       </div>
     </header>
@@ -81,7 +81,7 @@ function NavLink({
   return (
     <Link
       href={href}
-      className="inline-flex items-center min-h-[44px] px-3 font-bold uppercase tracking-wider text-xs transition-opacity hover:opacity-70"
+      className="inline-flex whitespace-nowrap items-center min-h-[44px] px-3 font-bold uppercase tracking-wider text-xs transition-opacity hover:opacity-70"
       style={{ color: "#ffffff" }}
     >
       {children}

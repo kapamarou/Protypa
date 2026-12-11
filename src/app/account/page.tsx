@@ -16,6 +16,7 @@ type PackageItem = { name: string; expires: string };
 
 interface DashboardData {
   name: string;
+  isParent?: boolean;
   kpis: Kpi[];
   nextExam: NextExam;
   urgentReminder: UrgentReminder;
@@ -171,6 +172,7 @@ export default async function AccountDashboard({
   return (
     <DashboardView
       name={profile?.full_name ?? user.email ?? ""}
+      isParent={profile?.account_type === "parent"}
       kpis={kpis}
       nextExam={nextExam}
       urgentReminder={urgentReminder}
@@ -238,15 +240,15 @@ function DashboardView(d: DashboardData) {
             </div>
           </div>
           <span className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wider bg-ink/10 hover:bg-ink/20 text-ink px-3 py-2 rounded-full transition-colors group-hover:translate-x-0.5">
-            Κατάλογος μαθητών →
+            {d.isParent ? "Τα παιδιά μου →" : "Κατάλογος μαθητών →"}
           </span>
         </div>
       </Link>
 
       {/* Remaining KPI strip — dividers, no cards */}
-      <div className="border-y border-ink/10 divide-x divide-ink/10 grid grid-cols-1 sm:grid-cols-3">
+      <div className="border-y border-ink/10 divide-y sm:divide-y-0 sm:divide-x divide-ink/10 grid grid-cols-1 sm:grid-cols-3">
         {d.kpis.slice(1).map((k) => (
-          <div key={k.label} className="px-4 py-4 first:pl-0">
+          <div key={k.label} className="px-0 sm:px-4 py-4 sm:first:pl-0">
             <div className="text-[11px] text-ink/50">{k.label}</div>
             <div className="mt-1 flex items-baseline gap-2">
               <span className="font-display text-2xl text-ink tabular">{k.value}</span>
@@ -267,8 +269,8 @@ function DashboardView(d: DashboardData) {
 
       {/* Performance + Top students */}
       <div className="grid lg:grid-cols-[1.4fr_1fr] gap-10">
-        <PerformanceSection history={d.history} />
-        <TopStudentsSection students={d.topStudents} />
+        <PerformanceSection history={d.history} isParent={d.isParent} />
+        <TopStudentsSection students={d.topStudents} isParent={d.isParent} />
       </div>
 
       {/* Packages */}
@@ -407,13 +409,13 @@ function activityColor(k: Activity["kind"]) {
 
 // ─── Section: Performance ───────────────────────────────────────────────────
 
-function PerformanceSection({ history }: { history: HistoryPoint[] }) {
+function PerformanceSection({ history, isParent }: { history: HistoryPoint[]; isParent?: boolean }) {
   const data = history;
   const classAvg = data.length ? Math.round(data.reduce((a, d) => a + d.value, 0) / data.length) : 0;
 
   return (
     <section>
-      <SectionHeader title="Επίδοση τμήματος" />
+      <SectionHeader title={isParent ? "Επίδοση παιδιών" : "Επίδοση τμήματος"} />
 
       <div className="border border-ink/10 rounded-md p-4">
         {data.length === 0 ? (
@@ -466,10 +468,10 @@ function BarChart({ data, avg }: { data: HistoryPoint[]; avg: number }) {
 
 // ─── Section: Top students ──────────────────────────────────────────────────
 
-function TopStudentsSection({ students }: { students: TopStudent[] }) {
+function TopStudentsSection({ students, isParent }: { students: TopStudent[]; isParent?: boolean }) {
   return (
     <section>
-      <SectionHeader title="Κορυφαίοι μαθητές" href="/account/students" hrefLabel="Όλοι" />
+      <SectionHeader title={isParent ? "Επιδόσεις παιδιών" : "Κορυφαίοι μαθητές"} href="/account/students" hrefLabel="Όλοι" />
       {students.length === 0 ? (
         <div className="border border-ink/10 rounded-md px-4 py-8 text-center">
           <p className="text-sm text-ink/45">Καμία βαθμολόγηση ακόμα.</p>

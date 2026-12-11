@@ -4,7 +4,12 @@ import { NextResponse, type NextRequest } from "next/server";
 // Refresh the Supabase session cookie on every request so server components
 // always see a fresh auth state. Required by @supabase/ssr.
 export async function proxy(request: NextRequest) {
-  let response = NextResponse.next({ request });
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.delete("x-account-return-path");
+  if (request.nextUrl.pathname === "/account" || request.nextUrl.pathname.startsWith("/account/")) {
+    requestHeaders.set("x-account-return-path", request.nextUrl.pathname + request.nextUrl.search);
+  }
+  let response = NextResponse.next({ request: { headers: requestHeaders } });
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -19,7 +24,11 @@ export async function proxy(request: NextRequest) {
         for (const { name, value } of cookiesToSet) {
           request.cookies.set(name, value);
         }
-        response = NextResponse.next({ request });
+        const refreshedHeaders = new Headers(request.headers);
+        refreshedHeaders.delete("x-account-return-path");
+        const returnPath = requestHeaders.get("x-account-return-path");
+        if (returnPath) refreshedHeaders.set("x-account-return-path", returnPath);
+        response = NextResponse.next({ request: { headers: refreshedHeaders } });
         for (const { name, value, options } of cookiesToSet) {
           response.cookies.set(name, value, options);
         }

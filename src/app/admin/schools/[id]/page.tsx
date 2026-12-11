@@ -1,22 +1,29 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { AccountDetailsEditor } from "@/components/admin/AccountDetailsEditor";
+import { pickAccountDetails, type AccountDetails } from "@/lib/account-details";
+import { notFound, redirect } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export default async function AdminSchoolDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const supabase = await createSupabaseServerClient();
-  if (!supabase) return null;
+  if (!supabase) redirect("/signin");
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect("/signin");
+  const { data: actor } = await supabase.from("profiles").select("is_admin").eq("id", user.id).maybeSingle();
+  if (!actor?.is_admin) redirect("/account");
 
-  const [{ data: school }, { data: profile }, { data: participations }] = await Promise.all([
+  const [{ data: school, error: schoolError }, { data: profile, error: profileError }, { data: participations }] = await Promise.all([
     supabase.from("schools").select("*").eq("id", id).maybeSingle(),
-    supabase.from("profiles").select("full_name, is_admin, onboarding_complete, created_at").eq("id", id).maybeSingle(),
+    supabase.from("profiles").select("full_name, is_admin, onboarding_complete, created_at, account_type").eq("id", id).maybeSingle(),
     supabase.from("school_simulations")
       .select(`id, student_count, is_submitted, submitted_at, simulations(title, number, exam_date, grading_closes_at)`)
       .eq("school_id", id)
       .order("created_at", { ascending: false }),
   ]);
 
-  if (!school && !profile) notFound();
+  if (schoolError || profileError) return <p className="text-red-400">Αδυναμία φόρτωσης λογαριασμού.</p>;
+  if (!profile || profile.account_type !== "school" || profile.is_admin) notFound();
 
   return (
     <div className="space-y-8">
@@ -38,10 +45,12 @@ export default async function AdminSchoolDetailPage({ params }: { params: Promis
             : "bg-yellow-500/15 text-yellow-400"
         }`}>
           <span className="w-1.5 h-1.5 rounded-full bg-current" />
-          {profile?.onboarding_complete ? "Ολοκληρωμένο προφίλ" : "Ελλιπές προφίλ"}
+          {profile?.onboarding_complete ? "Ολοκληρωμένη εγγραφή" : "Εκκρεμεί η εγγραφή"}
         </span>
       </div>
 
+      <Link href={`/admin/schools/${id}/receipts`} className="inline-flex rounded-lg border border-white/20 px-4 py-2 text-sm font-bold !text-[#c8ff00]">Διαχείριση τιμολογίων →</Link>
+      <AccountDetailsEditor id={id} kind="school" initial={pickAccountDetails({ ...school, contact_person: school?.contact_person ?? profile.full_name ?? "" }, "school") as AccountDetails} />
       <div className="grid md:grid-cols-2 gap-6">
         {/* Company info */}
         <InfoCard title="Στοιχεία Εταιρείας">
@@ -78,7 +87,7 @@ export default async function AdminSchoolDetailPage({ params }: { params: Promis
         <InfoCard title="Λογαριασμός">
           <InfoRow label="User ID"     value={id} mono />
           <InfoRow label="Εγγραφή"    value={profile?.created_at ? new Date(profile.created_at).toLocaleDateString("el-GR") : "—"} />
-          <InfoRow label="Κατάσταση"  value={profile?.onboarding_complete ? "Ολοκληρωμένο" : "Εκκρεμεί"} />
+          <InfoRow label="Ολοκλήρωση εγγραφής"  value={profile?.onboarding_complete ? "Ολοκληρωμένο" : "Εκκρεμεί"} />
         </InfoCard>
       </div>
 

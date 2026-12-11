@@ -80,7 +80,7 @@ export default function PaketaPage() {
           <p className="mt-7 max-w-2xl text-base leading-relaxed text-white/65 md:text-lg">
             Δύο ξεκάθαρα πακέτα: ένα για γονείς που παρακολουθούν την πρόοδο του παιδιού τους και ένα για φροντιστήρια που προσαρμόζεται στον αριθμό των μαθητών.
           </p>
-          <a href="#epilogi-paketou" className="mt-9 inline-flex items-center gap-3 rounded-full border border-white/20 bg-white px-6 py-4 text-sm font-black text-ink transition hover:-translate-y-1">
+          <a href="#epilogi-paketou" className="mt-9 inline-flex items-center gap-3 rounded-full border border-white/20 bg-white px-6 py-4 text-sm font-black !text-ink transition hover:-translate-y-1">
             Δείτε τα πακέτα <span aria-hidden="true">↓</span>
           </a>
         </div>
@@ -137,7 +137,7 @@ export default function PaketaPage() {
             </p>
           </div>
           <div className="relative mt-8 flex items-end md:mt-0 md:justify-end">
-            <Link href="/demo" className="inline-flex items-center gap-3 rounded-full bg-[#c8ff00] px-7 py-4 text-sm font-black uppercase tracking-wider text-ink transition hover:-translate-y-1">
+            <Link href="/demo" className="inline-flex items-center gap-3 rounded-full bg-[#c8ff00] px-7 py-4 text-sm font-black uppercase tracking-wider !text-ink transition hover:-translate-y-1">
               Παίξτε με το demo <span aria-hidden="true">→</span>
             </Link>
           </div>

@@ -9,7 +9,8 @@ import Image from "next/image";
 function SignInForm() {
   const router = useRouter();
   const params = useSearchParams();
-  const explicitNext = params.get("next");
+  const requestedNext = params.get("next");
+  const explicitNext = requestedNext && /^\/(?![\/\\])/.test(requestedNext) && !/[\\\x00-\x20]/.test(requestedNext) ? requestedNext : null;
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(

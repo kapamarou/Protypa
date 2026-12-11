@@ -1,6 +1,8 @@
 "use client";
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { schoolAfmPatchError, profileFormPatch } from "@/lib/account-details";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { DOY_LIST } from "@/lib/doy-list";
 import { formatEuro } from "@/lib/format";
@@ -14,9 +16,14 @@ interface ActivePkg {
 }
 
 export default function ProfilePage() {
+  const router = useRouter();
+  const [loadError, setLoadError] = useState(false);
+  const [subscriptionError, setSubscriptionError] = useState(false);
   const [school, setSchool] = useState<Partial<School>>({});
   const [accountType, setAccountType] = useState<AccountType>("school");
   const [loading, setLoading] = useState(true);
+  const [originalAfm, setOriginalAfm] = useState<string | null>(null);
+  const [dirty, setDirty] = useState<Record<string, unknown>>({});
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -42,13 +49,13 @@ export default function ProfilePage() {
       }
 
       const [
-        { data: schoolData },
-        { data: profile },
-        { data: purchases },
+        { data: schoolData, error: schoolError },
+        { data: profile, error: profileError },
+        { data: purchases, error: purchaseError },
         { data: expPkgs },
       ] = await Promise.all([
         supabase.from("schools").select("*").eq("id", user.id).maybeSingle(),
-        supabase.from("profiles").select("account_type").eq("id", user.id).maybeSingle(),
+        supabase.from("profiles").select("account_type, full_name").eq("id", user.id).maybeSingle(),
         supabase
           .from("purchases")
           .select("*, packages(*)")
@@ -62,7 +69,10 @@ export default function ProfilePage() {
           .maybeSingle(),
       ]);
 
-      if (schoolData) setSchool(schoolData as School);
+      if (schoolError || profileError || !profile) { setLoadError(true); setLoading(false); return; }
+      setOriginalAfm(schoolData?.afm ?? null);
+      setSchool({ ...schoolData, contact_person: schoolData?.contact_person ?? profile.full_name ?? "", contact_email: schoolData?.contact_email ?? user.email ?? "" } as Partial<School>);
+      setSubscriptionError(!!purchaseError);
       setAccountType((profile?.account_type as AccountType | undefined) ?? "school");
 
       if (purchases) {
@@ -71,38 +81,41 @@ export default function ProfilePage() {
             pkg: row.packages,
             expires_at: row.expires_at,
           }))
-          .filter((r: ActivePkg) => r.pkg?.package_type !== "expansion");
+          .filter((r: ActivePkg) => !!r.pkg && r.pkg.package_type !== "expansion");
         setActivePkgs(mapped);
       }
 
       if (expPkgs) setExpansionPkg(expPkgs as Package);
 
       setLoading(false);
-    });
+    }).catch(() => { setLoadError(true); setLoading(false); });
   }, []);
 
   function set<K extends keyof School>(key: K, val: School[K]) {
     setSchool((prev) => ({ ...prev, [key]: val }));
+    setDirty(prev => ({ ...prev, [key]: val }));
     setSaved(false);
   }
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
+    if (isPreview || loadError || !Object.keys(dirty).length) return;
+    const fields = profileFormPatch(dirty, accountType, originalAfm);
+    if (!Object.keys(fields).length) { setDirty({}); setError(null); return; }
+    const afmError = accountType === "school" ? schoolAfmPatchError(fields) : null;
+    if (afmError) { setError(afmError); return; }
     setSaving(true); setError(null); setSaved(false);
-    const supabase = createSupabaseBrowserClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return;
-
-    const { error: err } = await supabase.from("schools").upsert({ id: user.id, ...school });
-    setSaving(false);
-    if (err) { setError(err.message); return; }
-
-    const required = ["legal_name", "trade_name", "afm", "doy", "city"] as const;
-    const complete = required.every((k) => school[k]);
-    if (complete) {
-      await supabase.from("profiles").update({ onboarding_complete: true }).eq("id", user.id);
-    }
-    setSaved(true);
+    try {
+      const res = await fetch("/api/account/profile", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(fields) });
+      const data = await res.json();
+      if (!res.ok) { setError(data.error ?? "Η αποθήκευση απέτυχε."); return; }
+      if (typeof fields.afm === "string") setOriginalAfm(fields.afm.trim() || null);
+      else if (fields.afm === null) setOriginalAfm(null);
+      setDirty({});
+      setSaved(true);
+      router.refresh();
+    } catch { setError("Η σύνδεση απέτυχε. Δοκιμάστε ξανά."); }
+    finally { setSaving(false); }
   }
 
   async function downloadData() {
@@ -132,9 +145,13 @@ export default function ProfilePage() {
         setDeleteError(data.error ?? "Αποτυχία. Δοκιμάστε ξανά.");
         return;
       }
-      const supabase = createSupabaseBrowserClient();
-      await supabase.auth.signOut();
+      // The server has already deleted the account. Clear the local session
+      // even if Auth can no longer find the deleted user.
+      try { await createSupabaseBrowserClient().auth.signOut({ scope: "local" }); }
+      catch { /* Account deletion already succeeded. */ }
       window.location.href = "/";
+    } catch {
+      setDeleteError("Δεν ήταν δυνατή η επιβεβαίωση της διαγραφής. Επικοινωνήστε με τη διαχείριση.");
     } finally {
       setDeleteLoading(false);
     }
@@ -158,6 +175,8 @@ export default function ProfilePage() {
   }
 
   if (loading) return <div className="py-12 text-center text-ink/30 text-sm">Φόρτωση…</div>;
+
+  if (loadError) return <p role="alert" className="text-red-600">Αδυναμία φόρτωσης προφίλ. Ανανεώστε τη σελίδα.</p>;
 
   const isParent = accountType === "parent";
   const hasActivePackage = activePkgs.length > 0;
@@ -193,7 +212,7 @@ export default function ProfilePage() {
             </div>
           </div>
           <div className="px-6 pb-6 pt-4 space-y-4">
-            {hasActivePackage ? (
+            {subscriptionError ? <p role="alert" className="text-red-600 text-sm">Αδυναμία φόρτωσης συνδρομής.</p> : hasActivePackage ? (
               <>
                 {activePkgs.map((ap) => (
                   <div key={ap.pkg.id} className="flex items-start justify-between gap-4 rounded-xl bg-[#056ef5]/5 border border-[#056ef5]/15 px-4 py-3">
@@ -264,7 +283,7 @@ export default function ProfilePage() {
             )}
 
             {/* Upgrade option also shown when no package */}
-            {!isParent && !hasActivePackage && (
+            {!isParent && !hasActivePackage && !subscriptionError && (
               <>
                 <div className="h-px bg-ink/8 my-2" />
                 <p className="text-xs text-ink/40">
@@ -276,19 +295,27 @@ export default function ProfilePage() {
         </div>
       )}
 
-      <form onSubmit={save} className="space-y-8">
+      <form onSubmit={save} noValidate className="space-y-8">
+        <fieldset disabled={saving || isPreview} className="space-y-8 min-w-0">
         {isParent ? (
           <Section title="Στοιχεία" color="#7c00d0">
             <Field label="Ονοματεπώνυμο" value={school.contact_person ?? ""} onChange={(v) => set("contact_person", v)} placeholder="π.χ. Μαρία Παπαδοπούλου" />
-            <Field label="Email" value={school.contact_email ?? ""} onChange={(v) => set("contact_email", v)} type="email" placeholder="you@example.com" />
+            <div>
+            <Field label="Email επικοινωνίας" value={school.contact_email ?? ""} onChange={(v) => set("contact_email", v)} type="email" placeholder="you@example.com" />
+              <p className="mt-2 text-xs text-ink/70">Χρησιμοποιείται για επικοινωνία και παραστατικά. Η αλλαγή του δεν αλλάζει το email σύνδεσης στον λογαριασμό σας.</p>
+            </div>
             <Field label="Τηλέφωνο" value={school.mobile ?? ""} onChange={(v) => set("mobile", v)} type="tel" placeholder="π.χ. 6944525252" />
             <Field label="Διεύθυνση" value={school.address ?? ""} onChange={(v) => set("address", v)} placeholder="π.χ. Παπαδοπούλου 12, 71201 Ηράκλειο" />
-            <Field label="ΑΦΜ" value={school.afm ?? ""} onChange={(v) => set("afm", v)} placeholder="π.χ. 152998856" />
+            <Field label="ΑΦΜ" value={school.afm ?? ""} onChange={(v) => set("afm", v)} placeholder="9 ψηφία" />
+            <Field label="Πόλη" value={school.city ?? ""} onChange={(v) => set("city", v)} />
+            <Field label="Ταχυδρομικός κώδικας" value={school.postal_code ?? ""} onChange={(v) => set("postal_code", v)} />
+            <Field label="ΔΟΥ (προαιρετικό)" value={school.doy ?? ""} onChange={(v) => set("doy", v)} />
           </Section>
         ) : (
           <>
             <Section title="Στοιχεία Εταιρείας" color="#056ef5">
-              <Field label="Επωνυμία" value={school.legal_name ?? ""} onChange={(v) => set("legal_name", v)} placeholder="π.χ. Βασιλειάδης & ΣΙΑ ΟΕ" />
+              <p className="text-sm text-ink/80">Τα πεδία με * απαιτούνται για πλήρες προφίλ και αγορά πακέτου. Μπορείτε να ενημερώνετε σταδιακά τα στοιχεία σας. Μπορείτε να αφήσετε το ΑΦΜ κενό αν δεν έχει καταχωριστεί ακόμη. Για ολοκλήρωση προφίλ και αγορά απαιτείται έγκυρο ΑΦΜ. Μετά την καταχώριση δεν μπορεί να διαγραφεί.</p>
+              <Field label="Επωνυμία *" value={school.legal_name ?? ""} onChange={(v) => set("legal_name", v)} placeholder="π.χ. Βασιλειάδης & ΣΙΑ ΟΕ" />
               <div>
                 <Field label="Διακριτικός τίτλος" value={school.trade_name ?? ""} onChange={(v) => set("trade_name", v)} placeholder="π.χ. Φροντιστήριο Πεδίο" />
                 <div className="mt-2 flex items-start gap-2 rounded-lg bg-amber-50 border border-amber-200 px-3 py-2">
@@ -304,9 +331,9 @@ export default function ProfilePage() {
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-5">
-                <Field label="ΑΦΜ" value={school.afm ?? ""} onChange={(v) => set("afm", v)} placeholder="π.χ. 152998856" />
+                <Field label="ΑΦΜ *" value={school.afm ?? ""} onChange={(v) => set("afm", v)} placeholder="9 ψηφία" />
                 <label className="block">
-                  <span className="text-[10px] font-bold tracking-[0.2em] uppercase text-ink/40">ΔΟΥ</span>
+                  <span className="text-xs font-bold tracking-wider uppercase text-ink/80">ΔΟΥ *</span>
                   <select
                     value={school.doy ?? ""}
                     onChange={(e) => set("doy", e.target.value)}
@@ -320,20 +347,28 @@ export default function ProfilePage() {
             </Section>
 
             <Section title="Διεύθυνση" color="#7c00d0">
-              <Field label="Οδός & αριθμός" value={school.address ?? ""} onChange={(v) => set("address", v)} placeholder="π.χ. Παπαδοπούλου 12" />
+              <Field label="Οδός & αριθμός *" value={school.address ?? ""} onChange={(v) => set("address", v)} placeholder="π.χ. Παπαδοπούλου 12" />
               <div className="grid grid-cols-2 gap-5">
-                <Field label="Ταχ. κώδικας" value={school.postal_code ?? ""} onChange={(v) => set("postal_code", v)} placeholder="π.χ. 71201" />
-                <Field label="Πόλη" value={school.city ?? ""} onChange={(v) => set("city", v)} placeholder="π.χ. Ηράκλειο" />
+                <Field label="Ταχ. κώδικας *" value={school.postal_code ?? ""} onChange={(v) => set("postal_code", v)} placeholder="π.χ. 71201" />
+                <Field label="Πόλη *" value={school.city ?? ""} onChange={(v) => set("city", v)} placeholder="π.χ. Ηράκλειο" />
               </div>
               <Field label="Περιοχή / Νομός" value={school.region ?? ""} onChange={(v) => set("region", v)} placeholder="π.χ. Κρήτη" />
             </Section>
 
             <Section title="Επικοινωνία" color="#056ef5">
-              <Field label="Τηλέφωνο φροντιστηρίου" value={school.phone ?? ""} onChange={(v) => set("phone", v)} type="tel" placeholder="π.χ. 2801711611" />
+              <Field label="Τηλέφωνο φροντιστηρίου *" value={school.phone ?? ""} onChange={(v) => set("phone", v)} type="tel" placeholder="π.χ. 2801711611" />
               <Field label="Email φροντιστηρίου" value={school.school_email ?? ""} onChange={(v) => set("school_email", v)} type="email" placeholder="info@frontistirio.gr" />
-              <Field label="Υπεύθυνος επικοινωνίας" value={school.contact_person ?? ""} onChange={(v) => set("contact_person", v)} placeholder="π.χ. Γραμματεία" />
+              <Field label="Υπεύθυνος επικοινωνίας *" value={school.contact_person ?? ""} onChange={(v) => set("contact_person", v)} placeholder="π.χ. Γραμματεία" />
               <Field label="Κινητό υπευθύνου" value={school.mobile ?? ""} onChange={(v) => set("mobile", v)} type="tel" placeholder="π.χ. 6944525252" />
-              <Field label="Email υπευθύνου" value={school.contact_email ?? ""} onChange={(v) => set("contact_email", v)} type="email" placeholder="manager@frontistirio.gr" />
+              <Field label="Email υπευθύνου *" value={school.contact_email ?? ""} onChange={(v) => set("contact_email", v)} type="email" placeholder="manager@frontistirio.gr" />
+            </Section>
+            <Section title="Προσφερόμενα μαθήματα">
+              <p className="text-sm text-ink/80">Προαιρετικές πληροφορίες προφίλ, χωρίς αλλαγή των δικαιωμάτων του πακέτου σας.</p>
+              {([['greek', 'Γλώσσα'], ['math', 'Μαθηματικά'], ['bundle', 'Συνδυασμός']] as const).map(([key, label]) => (
+                <label key={key} className="flex items-center gap-2 text-sm text-ink">
+                  <input type="checkbox" checked={(school.subjects ?? []).includes(key)} onChange={e => set("subjects", e.target.checked ? [...(school.subjects ?? []), key] : (school.subjects ?? []).filter(s => s !== key))} />{label}
+                </label>
+              ))}
             </Section>
           </>
         )}
@@ -362,10 +397,11 @@ export default function ProfilePage() {
         {error && <p className="text-sm text-red-600 bg-red-50 border border-red-200 p-3 rounded-xl">{error}</p>}
         {saved && <p className="text-sm text-green-700 bg-green-50 border border-green-200 p-3 rounded-xl">✓ Οι αλλαγές αποθηκεύτηκαν.</p>}
 
-        <button type="submit" disabled={saving}
+        <button type="submit" disabled={saving || isPreview || !Object.keys(dirty).length}
           className="px-8 py-3 rounded-full bg-[#056ef5] text-white font-black uppercase tracking-wider text-sm hover:bg-[#0451b8] hover:-translate-y-0.5 transition-all disabled:opacity-50 cursor-pointer">
           {saving ? "Αποθήκευση…" : "Αποθήκευση αλλαγών"}
         </button>
+        </fieldset>
       </form>
 
       {/* ─── Data export ─── */}
@@ -406,7 +442,7 @@ export default function ProfilePage() {
             {!showDeleteConfirm ? (
               <>
                 <p className="text-sm text-ink/60 mb-4">
-                  Η διαγραφή είναι μόνιμη και δεν μπορεί να αναιρεθεί. Όλα τα δεδομένα σας θα διαγραφούν οριστικά.
+                  Η διαγραφή είναι μόνιμη. Αν υπάρχουν αγορές ή παραστατικά, απαιτείται αίτημα στη διαχείριση για ασφαλή διαχείριση των δεδομένων σας.
                 </p>
                 <button
                   type="button"
@@ -419,10 +455,16 @@ export default function ProfilePage() {
             ) : (
               <div className="space-y-4">
                 <div className="bg-red-50 border border-red-200 rounded-xl p-4 text-sm text-red-800">
-                  <strong className="font-bold">Είστε σίγουροι;</strong> Θα χαθούν οριστικά όλα τα δεδομένα, οι μαθητές, τα αποτελέσματα και οι συνδρομές σας.
+                  <strong className="font-bold">Είστε σίγουροι;</strong>{" "}
+                  {accountType === "parent"
+                    ? "Αν δεν υπάρχουν αγορές ή αποδείξεις, θα διαγραφούν οριστικά ο λογαριασμός σας, τα στοιχεία των παιδιών σας και τα αποτελέσματά τους. Αν υπάρχουν οικονομικές εγγραφές, απαιτείται επικοινωνία με τη διαχείριση."
+                    : "Αν δεν υπάρχουν αγορές ή τιμολόγια, θα διαγραφούν οριστικά ο λογαριασμός σας, το εταιρικό προφίλ, οι μαθητές και τα αποτελέσματά τους. Αν υπάρχουν οικονομικές εγγραφές, απαιτείται επικοινωνία με τη διαχείριση."}
                 </div>
                 {deleteError && (
-                  <p className="text-sm text-red-600 bg-red-50 border border-red-200 p-3 rounded-xl">{deleteError}</p>
+                  <div role="alert" className="text-sm text-red-800 bg-red-50 border border-red-200 p-3 rounded-xl">
+                    <p>{deleteError}</p>
+                    <Link href="/epikoinonia" className="mt-2 inline-block font-bold underline !text-red-800">Επικοινωνία με τη διαχείριση →</Link>
+                  </div>
                 )}
                 <div className="flex gap-3 flex-wrap">
                   <button
@@ -473,7 +515,7 @@ function Field({ label, value, onChange, type = "text", placeholder }: {
 }) {
   return (
     <label className="block">
-      <span className="text-[10px] font-bold tracking-[0.2em] uppercase text-ink/40">{label}</span>
+      <span className="text-xs font-bold tracking-wider uppercase text-ink/80">{label}</span>
       <input
         type={type} value={value} placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
@@ -495,7 +537,7 @@ const PREVIEW_SCHOOL: Partial<School> = {
   contact_person: "Νίκος Παπαδόπουλος",
   mobile: "6944525252",
   contact_email: "nikos@pediofrontistirio.gr",
-  afm: "152998856",
+  afm: "",
   doy: "ΗΡΑΚΛΕΙΟΥ",
   subjects: ["greek", "math"],
   marketing_opt_in: true,

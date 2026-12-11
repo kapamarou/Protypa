@@ -82,6 +82,7 @@ export function BuyButton({
           });
           const data = await res.json();
           if (data.url) window.location.href = data.url;
+          else if (data.code === "BILLING_INCOMPLETE") { alert(data.error); window.location.href = "/account/profile"; }
           else alert(data.error ?? el.auth.error);
         } finally {
           setLoading(false);

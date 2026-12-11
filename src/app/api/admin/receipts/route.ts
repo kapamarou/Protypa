@@ -45,14 +45,14 @@ try {
   const ext = file.type === "application/pdf" && bytes.subarray(0,5).toString() === "%PDF-" ? "pdf" : file.type === "image/jpeg" && bytes.subarray(0,3).equals(Buffer.from([255,216,255])) ? "jpg" : file.type === "image/png" && bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])) ? "png" : null;
   if (!ext) return fail("Επιτρέπονται μόνο PDF, JPG και PNG.");
   const admin = createSupabaseServiceClient();
-  const { data: profile } = await admin.from("profiles").select("id").eq("id",parent).eq("account_type","parent").maybeSingle();
-  if (!profile) return fail("Ο γονέας δεν βρέθηκε.",404);
+  const { data: profile } = await admin.from("profiles").select("id,account_type,is_admin").eq("id",parent).maybeSingle();
+  if (!profile || profile.is_admin || !["parent", "school"].includes(profile.account_type)) return fail("Ο λογαριασμός δεν βρέθηκε.",404);
   const id = randomUUID();
   const path = `${parent}/${id}.${ext}`;
   const { error: uploadError } = await admin.storage.from(bucket).upload(path,bytes,{contentType:file.type,upsert:false});
   if (uploadError) return fail("Αποτυχία ανεβάσματος.",500);
   const { error } = await admin.from("parent_receipts").insert({id,parent_id:parent,storage_path:path,file_name:file.name.slice(0,240),receipt_date:date,amount:amount || null,description:description || null});
-  if (error) { await admin.storage.from(bucket).remove([path]); return fail("Αποτυχία καταχώρισης απόδειξης.",500); }
+  if (error) { await admin.storage.from(bucket).remove([path]); return fail("Αποτυχία καταχώρισης παραστατικού.",500); }
   return NextResponse.json({ok:true});
 }
 export async function DELETE(req: Request) {

@@ -1,4 +1,5 @@
 "use client";
+import { validAfm } from "@/lib/billing-validation";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -95,6 +96,8 @@ export default function OnboardingPage() {
     // For parents we store the combined name in contact_person / legal_name /
     // trade_name so invoicing fields are populated. School-only fields stay null.
     const isParent = accountType === "parent";
+    if (!form.terms) { setError("Απαιτείται αποδοχή των όρων χρήσης."); setSaving(false); return; }
+    if (!isParent && !validAfm(form.afm.trim())) { setError("ΑΦΜ: συμπληρώστε έγκυρο ΑΦΜ φροντιστηρίου."); setStep(3); setSaving(false); return; }
     const combinedName = `${form.first_name} ${form.last_name}`.trim();
 
     const payload = isParent
@@ -107,7 +110,7 @@ export default function OnboardingPage() {
           legal_name: combinedName,
           trade_name: combinedName,
           address: form.address,
-          afm: form.afm,
+          afm: form.afm.trim(),
           terms_accepted_at: new Date().toISOString(),
           marketing_opt_in: form.marketing_opt_in,
         }
@@ -124,14 +127,14 @@ export default function OnboardingPage() {
           contact_person: form.contact_person,
           mobile: form.mobile,
           contact_email: form.contact_email,
-          afm: form.afm,
+          afm: form.afm.trim(),
           doy: form.doy,
           terms_accepted_at: new Date().toISOString(),
           marketing_opt_in: form.marketing_opt_in,
         };
 
     const { error: schoolErr } = await supabase.from("schools").upsert(payload);
-    if (schoolErr) { setError(schoolErr.message); setSaving(false); return; }
+    if (schoolErr) { setError(schoolErr.code === "23514" && schoolErr.message === "Invalid school AFM" ? "ΑΦΜ: συμπληρώστε έγκυρο ΑΦΜ φροντιστηρίου." : "Η αποθήκευση απέτυχε. Δοκιμάστε ξανά."); setSaving(false); return; }
 
     await supabase.from("profiles").update({ onboarding_complete: true }).eq("id", user.id);
     router.push("/account");
@@ -230,7 +233,7 @@ export default function OnboardingPage() {
                 value={form.mobile} onChange={(v) => set("mobile", v)} required />
               <Field label="Διεύθυνση *" placeholder="π.χ. Παπαδοπούλου 12, 71201 Ηράκλειο"
                 value={form.address} onChange={(v) => set("address", v)} required />
-              <Field label="ΑΦΜ *" placeholder="π.χ. 152998856"
+              <Field label="ΑΦΜ *" placeholder="9 ψηφία"
                 value={form.afm} onChange={(v) => set("afm", v)} required />
               <StepButtons onBack={null} />
             </form>
@@ -290,7 +293,7 @@ export default function OnboardingPage() {
           {/* ── SCHOOL — Step 3: Tax (no subjects anymore) ── */}
           {!isParent && step === 3 && (
             <form className="space-y-7" onSubmit={(e) => { e.preventDefault(); setStep(4); }}>
-              <Field label="ΑΦΜ *" placeholder="π.χ. 152998856"
+              <Field label="ΑΦΜ *" placeholder="9 ψηφία"
                 value={form.afm} onChange={(v) => set("afm", v)} required />
               <SelectField label="ΔΟΥ *" value={form.doy} onChange={(v) => set("doy", v)}
                 placeholder="Επιλέξτε ΔΟΥ" options={DOY_LIST as unknown as string[]} required />

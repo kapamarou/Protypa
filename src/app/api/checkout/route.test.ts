@@ -18,13 +18,12 @@ function serverMock(
   user: unknown,
   pkg: unknown = DEFAULT_PKG,
   pkgErr: unknown = null,
+  accountType = "parent",
+  billing: unknown = null,
 ) {
-  const maybeSingle = jest.fn().mockResolvedValue({ data: pkg, error: pkgErr });
-  const eq = jest.fn().mockReturnValue({ maybeSingle });
-  const select = jest.fn().mockReturnValue({ eq });
   return {
     auth: { getUser: jest.fn().mockResolvedValue({ data: { user } }) },
-    from: jest.fn().mockReturnValue({ select }),
+    from: jest.fn((table: string) => ({ select: jest.fn().mockReturnValue({ eq: jest.fn().mockReturnValue({ maybeSingle: jest.fn().mockResolvedValue(table === "profiles" ? {data: {account_type: accountType}, error: null} : table === "schools" ? {data: billing, error: null} : {data: pkg, error: pkgErr}) }) }) })),
   };
 }
 
@@ -81,6 +80,31 @@ describe("POST /api/checkout", () => {
       serverMock({ id: "u" }, { id: UUID, stripe_price_id: null, duration_days: 365 }) as never,
     );
     expect((await POST(req({ package_id: UUID }))).status).toBe(409);
+  });
+
+  it("rejects a school checkout with missing billing details before contacting Stripe", async () => {
+    jest.mocked(createSupabaseServerClient).mockResolvedValue(serverMock({ id: "u" }, DEFAULT_PKG, null, "school", {afm: ""}) as never);
+    const res = await POST(req({ package_id: UUID }));
+    expect(res.status).toBe(422);
+    expect((await res.json()).code).toBe("BILLING_INCOMPLETE");
+    expect(getStripe).not.toHaveBeenCalled();
+  });
+
+  it.each(["", "000000000", "123456789"])("blocks school checkout for invalid AFM %s before Stripe", async (afm) => {
+    const billing = { legal_name: "QA", contact_person: "QA", afm, doy: "QA", address: "QA", city: "QA", postal_code: "12345", phone: "2101234567", contact_email: "qa@example.invalid" };
+    jest.mocked(createSupabaseServerClient).mockResolvedValue(serverMock({ id: "u" }, DEFAULT_PKG, null, "school", billing) as never);
+    const res = await POST(req({ package_id: UUID }));
+    expect(res.status).toBe(422);
+    expect((await res.json()).code).toBe("BILLING_INCOMPLETE");
+    expect(getStripe).not.toHaveBeenCalled();
+  });
+
+  it("allows a school checkout with complete billing details", async () => {
+    const billing = { legal_name: "QA school", contact_person: "QA", afm: "123456783", doy: "QA", address: "QA 1", city: "QA", postal_code: "12345", phone: "2101234567", contact_email: "qa@example.invalid" };
+    jest.mocked(createSupabaseServerClient).mockResolvedValue(serverMock({ id: "u", email: "qa@example.invalid" }, DEFAULT_PKG, null, "school", billing) as never);
+    const res = await POST(req({package_id: UUID}));
+    expect(res.status).toBe(200);
+    expect(getStripe).toHaveBeenCalled();
   });
 
   it("creates a Stripe session with the package's price on the happy path", async () => {

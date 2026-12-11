@@ -3,6 +3,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { z } from "zod";
 import { getStripe } from "@/lib/stripe";
 import { checkRateLimit, tooManyRequests } from "@/lib/ratelimit";
+import { schoolBillingComplete } from "@/lib/billing-validation";
 import { captureException } from "@/lib/observability";
 
 const bodySchema = z.object({ package_id: z.string().uuid() });
@@ -47,6 +48,13 @@ export async function POST(req: Request) {
   }
   if (!pkg) {
     return NextResponse.json({ error: "package not found" }, { status: 404 });
+  }
+  const { data: profile, error: profileError } = await supabase.from("profiles").select("account_type").eq("id", user.id).maybeSingle();
+  if (profileError || !profile) return NextResponse.json({ error: "Αδυναμία ελέγχου λογαριασμού." }, { status: 503 });
+  if (profile.account_type === "school") {
+    const { data: billing, error: billingError } = await supabase.from("schools").select("legal_name,contact_person,afm,doy,address,city,postal_code,phone,contact_email").eq("id", user.id).maybeSingle();
+    if (billingError) return NextResponse.json({ error: "Αδυναμία ελέγχου στοιχείων τιμολόγησης." }, { status: 503 });
+    if (!schoolBillingComplete(billing)) return NextResponse.json({ error: "Συμπληρώστε πρώτα τα υποχρεωτικά στοιχεία τιμολόγησης (και έγκυρο ΑΦΜ) στο Προφίλ σας.", code: "BILLING_INCOMPLETE" }, { status: 422 });
   }
   // Stripe products / prices haven't been wired yet for this package.
   if (!pkg.stripe_price_id) {

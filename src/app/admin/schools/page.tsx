@@ -1,26 +1,27 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export default async function AdminSchoolsPage() {
   const supabase = await createSupabaseServerClient();
-  if (!supabase) return null;
+  if (!supabase) redirect("/signin");
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect("/signin");
+  const { data: actor } = await supabase.from("profiles").select("is_admin").eq("id", user.id).maybeSingle();
+  if (!actor?.is_admin) redirect("/account");
 
-  const { data: schools, error } = await supabase
-    .from("schools")
-    .select("id, trade_name, legal_name, city, region, phone, afm, subjects, created_at, terms_accepted_at")
-    .order("created_at", { ascending: false })
-    .limit(2000); // F4: bound the query; add cursor UI if schools exceed this.
-
-  // Fetch onboarding status separately — avoids PostgREST implicit-FK join.
-  type ProfileRow = { id: string; full_name: string | null; onboarding_complete: boolean };
-  let profileMap: Record<string, ProfileRow> = {};
-  if (schools && schools.length > 0) {
-    const { data: profiles } = await supabase
-      .from("profiles")
-      .select("id, full_name, onboarding_complete")
-      .in("id", schools.map((s) => s.id));
-    profileMap = Object.fromEntries((profiles ?? []).map((p) => [p.id, p as ProfileRow]));
-  }
+  // Profiles are the source of truth for account type. Parents also use schools for billing.
+  const { data: profiles, error: profilesError } = await supabase.from("profiles")
+    .select("id, full_name, onboarding_complete, created_at")
+    .eq("account_type", "school").eq("is_admin", false)
+    .order("created_at", { ascending: false }).limit(2000);
+  const { data: schoolRows, error: schoolsError } = profiles?.length
+    ? await supabase.from("schools").select("id, trade_name, legal_name, city, region, phone, afm, subjects, created_at, terms_accepted_at").in("id", profiles.map(p => p.id))
+    : { data: [], error: null };
+  const error = profilesError ?? schoolsError;
+  const schoolMap = new Map((schoolRows ?? []).map(s => [s.id, s]));
+  const profileMap = Object.fromEntries((profiles ?? []).map(p => [p.id, p]));
+  const schools = (profiles ?? []).map(p => ({ ...schoolMap.get(p.id), id: p.id, created_at: p.created_at, subjects: schoolMap.get(p.id)?.subjects ?? [] }));
 
   return (
     <div className="space-y-6">
@@ -40,11 +41,11 @@ export default async function AdminSchoolsPage() {
           <p className="text-white/80 text-sm">Δεν υπάρχουν φροντιστήρια ακόμα.</p>
         </div>
       ) : (
-        <div className="rounded-2xl border border-white/10 overflow-hidden">
+        <div className="rounded-2xl border border-white/10 overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-white/10 bg-white/5">
-                {["Φροντιστήριο", "Τοποθεσία", "ΑΦΜ", "Μαθήματα", "Κατάσταση", "Εγγραφή", ""].map((h) => (
+                {["Φροντιστήριο", "Τοποθεσία", "ΑΦΜ", "Μαθήματα", "Ολοκλήρωση εγγραφής", "Εγγραφή", "Ενέργειες"].map((h) => (
                   <th key={h} className="text-left px-5 py-3 text-[10px] font-bold tracking-wider uppercase text-white/80 whitespace-nowrap">
                     {h}
                   </th>
@@ -58,7 +59,7 @@ export default async function AdminSchoolsPage() {
                 return (
                   <tr key={s.id} className={`border-b border-white/5 ${i % 2 === 0 ? "bg-white/[0.015]" : ""}`}>
                     <td className="px-5 py-4">
-                      <div className="font-medium text-white">{s.trade_name ?? s.legal_name ?? "—"}</div>
+                      <div className="font-medium text-white">{s.trade_name || s.legal_name || profile?.full_name || "—"}</div>
                       {s.legal_name && s.trade_name && (
                         <div className="text-xs text-white/80 mt-0.5">{s.legal_name}</div>
                       )}
@@ -76,13 +77,13 @@ export default async function AdminSchoolsPage() {
                       </div>
                     </td>
                     <td className="px-5 py-4">
-                      <span className={`inline-flex items-center gap-1.5 text-[10px] font-bold px-2.5 py-1 rounded-full ${
+                      <span title="Ολοκλήρωση αρχικής εγγραφής και αποδοχή όρων — όχι κατάσταση συνδρομής" className={`inline-flex items-center gap-1.5 text-[10px] font-bold px-2.5 py-1 rounded-full ${
                         complete
                           ? "bg-green-500/15 text-green-400"
                           : "bg-yellow-500/15 text-yellow-400"
                       }`}>
                         <span className="w-1.5 h-1.5 rounded-full bg-current" />
-                        {complete ? "Ολοκληρωμένο" : "Εκκρεμεί"}
+                        {complete ? "Ολοκληρωμένη εγγραφή" : "Εκκρεμεί η εγγραφή"}
                       </span>
                     </td>
                     <td className="px-5 py-4 text-white/80 text-xs">
@@ -91,9 +92,9 @@ export default async function AdminSchoolsPage() {
                     <td className="px-5 py-4">
                       <Link
                         href={`/admin/schools/${s.id}`}
-                        className="text-xs font-bold text-[#056ef5] hover:text-[#c8ff00] transition-colors"
+                        className="inline-flex whitespace-nowrap rounded-lg border border-white/20 px-3 py-2 text-xs font-bold !text-[#c8ff00] hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-[#c8ff00]"
                       >
-                        Προβολή →
+                        Προβολή / επεξεργασία →
                       </Link>
                     </td>
                   </tr>

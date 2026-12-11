@@ -112,9 +112,9 @@ export default function PricingPackages() {
           </p>
         </div>
 
-        <div className="mx-auto mt-14 grid max-w-6xl items-start gap-8 lg:grid-cols-2">
-          <article className="group relative rounded-[2.7rem] border-2 border-white bg-[#eadbff] p-3 shadow-[0_22px_60px_rgba(70,40,110,.14)]">
-            <div className="relative overflow-hidden rounded-[2.1rem] bg-white/85 p-7 md:p-9">
+        <div className="mx-auto mt-14 grid max-w-6xl grid-cols-1 items-start gap-8 lg:grid-cols-2">
+          <article className="group relative min-w-0 w-full rounded-[2.7rem] border-2 border-white bg-[#eadbff] p-3 shadow-[0_22px_60px_rgba(70,40,110,.14)]">
+            <div className="relative overflow-hidden rounded-[2.1rem] bg-white/85 p-4 sm:p-7 md:p-9">
               <div className="absolute -right-12 -top-16 h-56 w-56 rounded-full bg-[#7c00d0]/[.07]" />
               <div className="absolute right-6 top-6 font-display text-[7rem] leading-none text-[#7c00d0]/[.07]">01</div>
               <PlanIcon type="parent" accent="#7c00d0" />
@@ -146,23 +146,23 @@ export default function PricingPackages() {
             </div>
           </article>
 
-          <article className="group relative rounded-[2.7rem] border-2 border-white bg-[#dcecff] p-3 shadow-[0_22px_60px_rgba(30,80,150,.14)]">
-            <div className="relative overflow-hidden rounded-[2.1rem] bg-white/85 p-7 md:p-9">
+          <article className="group relative min-w-0 w-full rounded-[2.7rem] border-2 border-white bg-[#dcecff] p-3 shadow-[0_22px_60px_rgba(30,80,150,.14)]">
+            <div className="relative overflow-hidden rounded-[2.1rem] bg-white/85 p-4 sm:p-7 md:p-9 [container-type:inline-size]">
               <div className="absolute -right-12 -top-16 h-56 w-56 rounded-full bg-[#056ef5]/[.07]" />
               <div className="absolute right-6 top-6 font-display text-[7rem] leading-none text-[#056ef5]/[.07]">02</div>
               <div className="absolute right-6 top-6 z-10 rounded-full bg-[#c8ff00] px-4 py-2 text-[9px] font-black uppercase tracking-wider text-ink shadow-md">Δημοφιλές</div>
               <PlanIcon type="school" accent="#056ef5" />
 
               <div className="relative mt-7 text-[10px] font-black uppercase tracking-[.26em] text-[#056ef5]">Για το φροντιστήριο</div>
-              <h3 className="relative mt-3 font-display text-4xl leading-none text-ink md:text-5xl">Πακέτο Φροντιστηρίου</h3>
+              <h3 className="relative mt-3 font-display leading-tight text-ink" style={{ fontSize: "clamp(1.125rem, 8cqi, 3rem)", overflowWrap: "normal", wordBreak: "normal" }}><span style={{ whiteSpace: "nowrap" }}>Πακέτο</span>{" "}<span style={{ whiteSpace: "nowrap" }}>Φροντιστηρίου</span></h3>
               <p className="relative mt-4 max-w-lg text-sm leading-relaxed text-ink/55">Επιλέξτε εύρος μαθητών και το πακέτο προσαρμόζεται στις ανάγκες σας.</p>
 
               <div className="relative mt-6">
                 <div className="mb-3 text-[9px] font-black uppercase tracking-[.23em] text-ink/45">Αριθμός μαθητών</div>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid min-w-0 grid-cols-3 gap-1 sm:gap-2">
                   {schoolOptions.map((option, index) => (
-                    <button key={option.students} type="button" onClick={() => setSelected(index)} className={`rounded-xl border-2 px-2 py-3 text-xs font-black transition ${selected === index ? "border-[#056ef5] bg-[#056ef5] text-white shadow-lg" : "border-[#056ef5]/10 bg-[#eaf3ff] text-[#056ef5] hover:border-[#056ef5]/35"}`} aria-pressed={selected === index}>
-                      {option.students}<span className={`mt-1 block text-[7px] uppercase tracking-wider ${selected === index ? "text-white/60" : "text-[#056ef5]/45"}`}>+ επέκταση</span>
+                    <button key={option.students} type="button" onClick={() => setSelected(index)} className={`min-w-0 rounded-xl border-2 px-1 py-3 text-xs font-black transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0049a6] sm:px-2 ${selected === index ? "border-[#0049a6] bg-[#0049a6] text-white shadow-lg" : "border-[#056ef5]/10 bg-[#eaf3ff] text-[#0049a6] hover:border-[#0049a6]/50"}`} aria-pressed={selected === index}>
+                      {option.students}<span className={`mt-1 block text-[9px] uppercase tracking-normal break-words ${selected === index ? "text-white" : "text-[#0049a6]"}`}>+ επέκταση</span>
                     </button>
                   ))}
                 </div>
@@ -170,7 +170,7 @@ export default function PricingPackages() {
               </div>
 
               <div className="relative mt-5 flex flex-wrap items-end gap-3 rounded-2xl bg-[#eaf3ff] p-5">
-                <span className="font-display text-5xl leading-none text-[#056ef5] md:text-6xl">{schoolPlan.price}</span>
+                <span className="font-display text-4xl leading-none text-[#056ef5] sm:text-5xl md:text-6xl">{schoolPlan.price}</span>
                 <span className="pb-1 text-[11px] font-bold text-ink/45">+ 24% ΦΠΑ / έτος</span>
               </div>
 
@@ -178,7 +178,7 @@ export default function PricingPackages() {
                 {schoolBenefits.slice(0, schoolExpanded ? schoolBenefits.length : 4).map((benefit) => <CheckItem key={benefit} accent="#056ef5">{benefit}</CheckItem>)}
               </ul>
 
-              <button type="button" onClick={() => setSchoolExpanded((value) => !value)} className="mt-5 flex items-center gap-2 text-xs font-black uppercase tracking-wider text-[#056ef5] transition hover:gap-3" aria-expanded={schoolExpanded}>
+              <button type="button" onClick={() => setSchoolExpanded((value) => !value)} className="mt-5 flex items-center gap-2 text-xs font-black uppercase tracking-wider text-[#0049a6] transition hover:gap-3" aria-expanded={schoolExpanded}>
                 {schoolExpanded ? "Λιγότερα" : "Περισσότερα"}<span className={`transition ${schoolExpanded ? "rotate-180" : ""}`}>↓</span>
               </button>
 

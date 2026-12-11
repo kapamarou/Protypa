@@ -1,72 +1,92 @@
 jest.mock('@/lib/supabase/server', () => ({
   createSupabaseServerClient: jest.fn(),
   createSupabaseServiceClient: jest.fn(),
+  isServiceRoleConfigured: jest.fn(),
+}))
+jest.mock('@/lib/ratelimit', () => ({
+  checkRateLimit: jest.fn(),
+  tooManyRequests: () => new Response(null, { status: 429 }),
 }))
 
-import { createSupabaseServerClient, createSupabaseServiceClient } from '@/lib/supabase/server'
+import { createSupabaseServerClient, createSupabaseServiceClient, isServiceRoleConfigured } from '@/lib/supabase/server'
+import { checkRateLimit } from '@/lib/ratelimit'
 import { DELETE } from './route'
 
 const MOCK_USER = { id: 'user-abc', email: 'test@test.com' }
-
-function makeServerMock(user: unknown = null) {
-  return { auth: { getUser: jest.fn().mockResolvedValue({ data: { user } }) } }
+const request = (origin = 'http://localhost:3000') => new Request('http://localhost:3000/api/account/delete', { method: 'DELETE', headers: { origin } })
+function makeServerMock(user: unknown = MOCK_USER) {
+  return { auth: { getUser: jest.fn().mockResolvedValue({ data: { user }, error: null }) } }
+}
+function makeAdmin(purchases: number | null = 0, receipts: number | null = 0, authError: unknown = null, queryError: unknown = null) {
+  const deleteUser = jest.fn().mockResolvedValue({ error: authError })
+  const eq = jest.fn((column: string) => Promise.resolve({ count: column === 'user_id' ? purchases : receipts, error: queryError }))
+  const select = jest.fn(() => ({ eq }))
+  const from = jest.fn(() => ({ select }))
+  jest.mocked(createSupabaseServiceClient).mockReturnValue({ from, auth: { admin: { deleteUser } } } as never)
+  return { deleteUser, eq, from, select }
 }
 
 describe('DELETE /api/account/delete', () => {
   beforeEach(() => {
-    process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-service-key'
-    jest.clearAllMocks()
+    jest.resetAllMocks()
+    jest.mocked(isServiceRoleConfigured).mockReturnValue(true)
+    jest.mocked(checkRateLimit).mockResolvedValue({ allowed: true })
+    jest.mocked(createSupabaseServerClient).mockResolvedValue(makeServerMock() as never)
   })
-
-  afterEach(() => {
-    delete process.env.SUPABASE_SERVICE_ROLE_KEY
+  it('rejects cross-origin requests', async () => {
+    expect((await DELETE(request('https://example.com'))).status).toBe(403)
+    expect(createSupabaseServerClient).not.toHaveBeenCalled()
   })
-
   it('returns 503 when supabase client is not configured', async () => {
     jest.mocked(createSupabaseServerClient).mockResolvedValue(null as never)
-    const res = await DELETE()
-    expect(res.status).toBe(503)
+    expect((await DELETE(request())).status).toBe(503)
   })
-
-  it('returns 401 when the user is not authenticated', async () => {
+  it('returns 401 without authentication', async () => {
     jest.mocked(createSupabaseServerClient).mockResolvedValue(makeServerMock(null) as never)
-    const res = await DELETE()
-    expect(res.status).toBe(401)
+    expect((await DELETE(request())).status).toBe(401)
   })
-
-  it('returns 503 when SUPABASE_SERVICE_ROLE_KEY is missing', async () => {
-    delete process.env.SUPABASE_SERVICE_ROLE_KEY
-    jest.mocked(createSupabaseServerClient).mockResolvedValue(makeServerMock(MOCK_USER) as never)
-    const res = await DELETE()
-    expect(res.status).toBe(503)
+  it('returns 503 without service role', async () => {
+    jest.mocked(isServiceRoleConfigured).mockReturnValue(false)
+    expect((await DELETE(request())).status).toBe(503)
   })
-
-  it('returns 500 when deleteUser fails', async () => {
-    jest.mocked(createSupabaseServerClient).mockResolvedValue(makeServerMock(MOCK_USER) as never)
-    jest.mocked(createSupabaseServiceClient).mockReturnValue({
-      auth: { admin: { deleteUser: jest.fn().mockResolvedValue({ error: new Error('DB error') }) } },
-    } as never)
-    const res = await DELETE()
-    expect(res.status).toBe(500)
+  it('returns 429 when rate limited', async () => {
+    jest.mocked(checkRateLimit).mockResolvedValue({ allowed: false })
+    expect((await DELETE(request())).status).toBe(429)
   })
-
-  it('returns 200 with { success: true } on successful deletion', async () => {
-    jest.mocked(createSupabaseServerClient).mockResolvedValue(makeServerMock(MOCK_USER) as never)
-    jest.mocked(createSupabaseServiceClient).mockReturnValue({
-      auth: { admin: { deleteUser: jest.fn().mockResolvedValue({ error: null }) } },
-    } as never)
-    const res = await DELETE()
+  it.each([[1, 0], [0, 1], [1, 1]])('blocks deletion with financial records (%i purchases, %i receipts)', async (purchases, receipts) => {
+    const admin = makeAdmin(purchases, receipts)
+    const res = await DELETE(request())
+    expect(res.status).toBe(409)
+    expect((await res.json()).code).toBe('FINANCIAL_RECORDS')
+    expect(admin.deleteUser).not.toHaveBeenCalled()
+  })
+  it('fails closed when the financial query fails', async () => {
+    const admin = makeAdmin(null, 0, null, { code: '42501' })
+    expect((await DELETE(request())).status).toBe(503)
+    expect(admin.deleteUser).not.toHaveBeenCalled()
+  })
+  it('fails closed when a count is missing', async () => {
+    const admin = makeAdmin(0, null)
+    expect((await DELETE(request())).status).toBe(503)
+    expect(admin.deleteUser).not.toHaveBeenCalled()
+  })
+  it('returns 409 for an Auth database failure', async () => {
+    makeAdmin(0, 0, { code: 'unexpected_failure', status: 500 })
+    expect((await DELETE(request())).status).toBe(409)
+  })
+  it('returns 500 for other Auth failures', async () => {
+    makeAdmin(0, 0, { code: 'other', status: 500 })
+    expect((await DELETE(request())).status).toBe(500)
+  })
+  it('deletes only the authenticated user after successful financial checks', async () => {
+    const admin = makeAdmin()
+    const res = await DELETE(request())
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ success: true })
-  })
-
-  it('calls deleteUser with the authenticated user id', async () => {
-    const deleteUser = jest.fn().mockResolvedValue({ error: null })
-    jest.mocked(createSupabaseServerClient).mockResolvedValue(makeServerMock(MOCK_USER) as never)
-    jest.mocked(createSupabaseServiceClient).mockReturnValue({
-      auth: { admin: { deleteUser } },
-    } as never)
-    await DELETE()
-    expect(deleteUser).toHaveBeenCalledWith(MOCK_USER.id)
+    expect(admin.from).toHaveBeenCalledWith('purchases')
+    expect(admin.from).toHaveBeenCalledWith('parent_receipts')
+    expect(admin.eq).toHaveBeenCalledWith('user_id', MOCK_USER.id)
+    expect(admin.eq).toHaveBeenCalledWith('parent_id', MOCK_USER.id)
+    expect(admin.deleteUser).toHaveBeenCalledWith(MOCK_USER.id)
   })
 })

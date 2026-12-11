@@ -176,14 +176,17 @@ h1, h2, h3, h4, p, span, li, td, th {
 /* Site header */
 .site-header-desktop-nav   { display: none; }
 .site-header-mobile-toggle { display: block; }
+.site-header-desktop-account { display: none; }
 
-@container site-header (width < 768px) {
+@container site-header (width < 1200px) {
   .site-header-desktop-nav   { display: none !important; }
   .site-header-mobile-toggle { display: block !important; }
+  .site-header-desktop-account { display: none !important; }
 }
-@container site-header (width >= 768px) {
+@container site-header (width >= 1200px) {
   .site-header-desktop-nav   { display: flex !important; align-items: center; }
   .site-header-mobile-toggle { display: none !important; }
+  .site-header-desktop-account { display: inline-flex !important; }
 }
 
 /* Admin layout */

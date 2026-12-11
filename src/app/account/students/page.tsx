@@ -248,7 +248,7 @@ export default function StudentsPage() {
         <div>
           <div className="text-xs text-ink/45">Γονείς</div>
           <h1 className="font-display text-2xl text-ink mt-1">Αναλυτικά στοιχεία μαθητών</h1>
-          <p className="text-sm text-ink/55 mt-1">Δεδομένα ανά μαθητή — μπορείτε να τα εκτυπώσετε και να τα μοιραστείτε με τους γονείς.</p>
+          <p className="text-sm text-ink/55 mt-1">{isParent ? "Δείτε και εκτυπώστε τα αναλυτικά στοιχεία των παιδιών σας." : "Δεδομένα ανά μαθητή — μπορείτε να τα εκτυπώσετε και να τα μοιραστείτε με τους γονείς."}</p>
         </div>
         <div className="flex flex-col items-end gap-1">
           <button
@@ -267,7 +267,7 @@ export default function StudentsPage() {
 
       {/* KPI strip — dividers with brand color accents */}
       {students.length > 0 && (
-        <div className="border-y border-ink/10 divide-x divide-ink/10 grid grid-cols-2 md:grid-cols-4">
+        <div className="border-y border-ink/10 grid grid-cols-2 md:grid-cols-4 [&>*:nth-child(even)]:border-l [&>*:nth-child(n+3)]:border-t md:[&>*:nth-child(n+3)]:border-t-0 md:[&>*:not(:first-child)]:border-l [&>*]:border-ink/10">
           <StudentStat label="Σύνολο μαθητών"   value={counts.total}    color="#056ef5" />
           <StudentStat label="Δημοτικό"           value={counts.dimotiko} color="#7c00d0" />
           <StudentStat label="Γυμνάσιο"          value={counts.gymnasio} color="#056ef5" />
@@ -420,7 +420,7 @@ export default function StudentsPage() {
 
 function StudentStat({ label, value, color }: { label: string; value: number; color?: string }) {
   return (
-    <div className="px-4 py-4 first:pl-0">
+    <div className="px-4 py-4">
       <div className="text-[11px] text-ink/50">{label}</div>
       <div
         className="font-display text-2xl mt-1 tabular"

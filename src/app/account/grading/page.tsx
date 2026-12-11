@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PaywallPrompt } from "@/components/PaywallPrompt";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getActivePackages } from "@/lib/entitlements";
 import type { Simulation, SchoolSimulation, ExamPaperKind } from "@/lib/types";
@@ -12,11 +13,12 @@ export default async function GradingListPage() {
 
   const now = new Date().toISOString();
 
-  const [{ data: simulations }, { data: myParticipations }, active, { data: yliSettings }] = await Promise.all([
+  const [{ data: simulations }, { data: myParticipations }, active, { data: yliSettings }, { data: profile }] = await Promise.all([
     supabase.from("simulations").select("*").eq("is_published", true).order("number"),
     supabase.from("school_simulations").select("*").eq("school_id", user.id),
     getActivePackages(user.id),
     supabase.from("app_settings").select("key, value").in("key", ["yli_greek_visible", "yli_math_visible", "yli_apodesmeusi_visible"]),
+    supabase.from("profiles").select("is_admin").eq("id", user.id).maybeSingle(),
   ]);
 
   const sims = (simulations as Simulation[]) ?? [];
@@ -33,7 +35,8 @@ export default async function GradingListPage() {
       purchasedSubjects.add(a.pkg.subject);
     }
   }
-  const hasBundle = purchasedSubjects.has("bundle");
+  const isAdmin = profile?.is_admin === true;
+  const hasBundle = isAdmin || purchasedSubjects.has("bundle");
   const hasGreek = hasBundle || purchasedSubjects.has("greek");
   const hasMath = hasBundle || purchasedSubjects.has("math");
 
@@ -55,19 +58,21 @@ export default async function GradingListPage() {
       participationMap={participationMap}
       now={now}
       hasAccess={hasAccess}
-      yliGreekVisible={yliGreekVisible}
-      yliMathVisible={yliMathVisible}
-      yliApodesmeusiVisible={yliApodesmeusiVisible}
+      hasPackage={isAdmin || active.length > 0}
+      yliGreekVisible={yliGreekVisible && hasGreek}
+      yliMathVisible={yliMathVisible && hasMath}
+      yliApodesmeusiVisible={yliApodesmeusiVisible && (isAdmin || active.length > 0)}
     />
   );
 }
 
 // ─── View ────────────────────────────────────────────────────────────────────
 
-function GradingView({ sims, participationMap, now, isPreview = false, hasAccess = () => true, yliGreekVisible = false, yliMathVisible = false, yliApodesmeusiVisible = false }: {
+function GradingView({ sims, participationMap, now, isPreview = false, hasAccess = () => true, hasPackage = true, yliGreekVisible = false, yliMathVisible = false, yliApodesmeusiVisible = false }: {
   sims: Simulation[]; participationMap: Map<string, SchoolSimulation>;
   now: string; isPreview?: boolean;
   hasAccess?: (simSubject: string) => boolean;
+  hasPackage?: boolean;
   yliGreekVisible?: boolean;
   yliMathVisible?: boolean;
   yliApodesmeusiVisible?: boolean;
@@ -90,6 +95,7 @@ function GradingView({ sims, participationMap, now, isPreview = false, hasAccess
         <p className="text-sm text-ink/55 mt-1">Ύλη, θέματα και καταχώρηση απαντήσεων ανά διαγώνισμα.</p>
       </div>
 
+      {!isPreview && !hasPackage && <PaywallPrompt feature="τα διαγωνίσματα και τα PDF" />}
       {/* Ύλη / schedule download buttons — only shown when admin has enabled visibility */}
       {(yliGreekVisible || yliMathVisible || yliApodesmeusiVisible) && (
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -171,7 +177,7 @@ function GradingView({ sims, participationMap, now, isPreview = false, hasAccess
       )}
 
       {/* KPI strip — dividers with brand color accents */}
-      {sims.length > 0 && (
+      {(hasPackage || isPreview) && sims.length > 0 && (
         <div className="border-y border-ink/10 divide-x divide-ink/10 grid grid-cols-2 md:grid-cols-4">
           <Kpi label="Σύνολο"       value={sims.length}       color="#056ef5" />
           <Kpi label="Διαθέσιμα"    value={available.length}  color="#10b981" />
@@ -181,9 +187,9 @@ function GradingView({ sims, participationMap, now, isPreview = false, hasAccess
       )}
 
       {/* Next deadline notice */}
-      {nextDeadline && <DeadlineNotice sim={nextDeadline} isPreview={isPreview} />}
+      {hasPackage && nextDeadline && <DeadlineNotice sim={nextDeadline} isPreview={isPreview} />}
 
-      {sims.length === 0 ? (
+      {!hasPackage && !isPreview ? null : sims.length === 0 ? (
         <div className="border border-ink/10 rounded-md px-4 py-12 text-center">
           <p className="text-sm text-ink/50">Δεν υπάρχουν ακόμα δημοσιευμένα Διαγωνίσματα.</p>
           <p className="text-xs text-ink/40 mt-2">Θα ειδοποιηθείτε με email όταν ξεκλειδωθεί το πρώτο.</p>

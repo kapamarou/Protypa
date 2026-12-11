@@ -1,11 +1,16 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { createSupabaseServerClient, createSupabaseServiceClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminParentsPage() {
   const supabase = await createSupabaseServerClient();
-  if (!supabase) return null;
+  if (!supabase) redirect("/signin");
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect("/signin");
+  const { data: actor } = await supabase.from("profiles").select("is_admin").eq("id", user.id).maybeSingle();
+  if (!actor?.is_admin) redirect("/account");
 
   const { data: parents, error } = await supabase
     .from("profiles")
@@ -14,16 +19,23 @@ export default async function AdminParentsPage() {
     .order("created_at", { ascending: false })
     .limit(2000); // F4: bound the query; add cursor UI if parents exceed this.
 
-  // Fetch purchases + packages separately — avoids PostgREST implicit-FK join.
+  // Purchases are visible to admins via migration 0033. Page the results to avoid the PostgREST row cap.
   type PurchaseRow = { user_id: string; expires_at: string; packages: { name_el: string; package_type: string } | null };
   const purchaseMap: Record<string, PurchaseRow[]> = {};
+  let purchaseError = false;
   if (parents && parents.length > 0) {
-    const { data: purchases } = await supabase
-      .from("purchases")
-      .select("user_id, expires_at, packages(name_el, package_type)")
-      .in("user_id", parents.map((p) => p.id));
-    for (const pu of (purchases ?? []) as unknown as PurchaseRow[]) {
-      (purchaseMap[pu.user_id] ??= []).push(pu);
+    const parentIds = parents.map(p => p.id);
+    for (let batch = 0; batch < parentIds.length && !purchaseError; batch += 50) {
+      for (let offset = 0; ; offset += 200) {
+        const { data: purchases, error: purchaseQueryError } = await supabase
+          .from("purchases").select("user_id, expires_at, packages(name_el, package_type)")
+          .in("user_id", parentIds.slice(batch, batch + 50))
+          .order("expires_at", { ascending: false }).order("id", { ascending: true })
+          .range(offset, offset + 199);
+        if (purchaseQueryError) { purchaseError = true; break; }
+        for (const pu of (purchases ?? []) as unknown as PurchaseRow[]) (purchaseMap[pu.user_id] ??= []).push(pu);
+        if (!purchases || purchases.length < 200) break;
+      }
     }
   }
 
@@ -66,7 +78,7 @@ export default async function AdminParentsPage() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-white/10 bg-white/5">
-                {["Γονέας", "Email", "Πακέτο", "Λήξη", "Εγγραφή", "Αποδείξεις"].map((h) => (
+                {["Γονέας", "Email", "Πακέτο", "Λήξη", "Εγγραφή", "Αποδείξεις", "Ενέργειες"].map((h) => (
                   <th key={h} className="text-left px-5 py-3 text-[10px] font-bold tracking-wider uppercase text-white/45 whitespace-nowrap">
                     {h}
                   </th>
@@ -76,9 +88,10 @@ export default async function AdminParentsPage() {
             <tbody className="divide-y divide-white/5">
               {rows.map((p, i) => {
                 const activePurchases = (purchaseMap[p.id] ?? []).filter(
-                  (pu) => pu.packages?.package_type === "parent" && pu.expires_at > now
+                  (pu) => pu.packages?.package_type !== "expansion" && Date.parse(pu.expires_at) > Date.parse(now)
                 );
                 const activePkg = activePurchases[0] ?? null;
+                const previousPkg = (purchaseMap[p.id] ?? []).find(pu => pu.packages?.package_type !== "expansion");
 
                 return (
                   <tr key={p.id} className={i % 2 === 0 ? "bg-white/[0.015]" : ""}>
@@ -89,21 +102,21 @@ export default async function AdminParentsPage() {
                       {emailMap[p.id] ?? "—"}
                     </td>
                     <td className="px-5 py-4">
-                      {activePkg ? (
+                      {purchaseError ? <span className="text-red-400">Σφάλμα φόρτωσης</span> : activePkg ? (
                         <span className="inline-flex items-center gap-1.5 text-[10px] font-bold px-2.5 py-1 rounded-full bg-green-500/15 text-green-400">
                           <span className="w-1.5 h-1.5 rounded-full bg-green-400" />
                           {activePkg.packages?.name_el ?? "Πακέτο γονέα"}
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1.5 text-[10px] font-bold px-2.5 py-1 rounded-full bg-white/5 text-white/35">
+                        <span className="inline-flex items-center gap-1.5 text-[10px] font-bold px-2.5 py-1 rounded-full bg-white/5 text-white/70">
                           <span className="w-1.5 h-1.5 rounded-full bg-white/30" />
-                          Χωρίς πακέτο
+                          {previousPkg ? `Έληξε · ${previousPkg.packages?.name_el ?? "Πακέτο"}` : "Χωρίς πακέτο"}
                         </span>
                       )}
                     </td>
                     <td className="px-5 py-4 text-white/55 text-xs">
-                      {activePkg
-                        ? new Date(activePkg.expires_at).toLocaleDateString("el-GR", { day: "2-digit", month: "short", year: "numeric" })
+                      {!purchaseError && (activePkg || previousPkg)
+                        ? new Date((activePkg ?? previousPkg)!.expires_at).toLocaleDateString("el-GR", { day: "2-digit", month: "short", year: "numeric" })
                         : "—"}
                     </td>
                     <td className="px-5 py-4 text-white/55 text-xs">
@@ -112,6 +125,7 @@ export default async function AdminParentsPage() {
                     <td className="px-5 py-4 whitespace-nowrap">
                       <Link href={`/admin/parents/${p.id}/receipts`} className="!text-[#c8ff00] text-xs font-bold">Διαχείριση →</Link>
                     </td>
+                    <td className="px-5 py-4 whitespace-nowrap"><Link href={`/admin/parents/${p.id}`} className="!text-[#c8ff00] text-xs font-bold hover:underline">Επεξεργασία →</Link></td>
                   </tr>
                 );
               })}

@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { headers } from "next/headers";
+import { parentBillingComplete, schoolBillingComplete } from "@/lib/billing-validation";
 import { AccountNav } from "./AccountNav";
 
 // Private area — keep it out of search indexes (also blocked in robots.ts).
@@ -27,7 +29,10 @@ export default async function AccountLayout({ children }: { children: React.Reac
   }
 
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect("/signin?next=/account");
+  if (!user) {
+    const path = (await headers()).get("x-account-return-path") ?? "/account";
+    redirect(`/signin?next=${encodeURIComponent(path)}`);
+  }
 
   const { data: profile } = await supabase
     .from("profiles")
@@ -35,7 +40,9 @@ export default async function AccountLayout({ children }: { children: React.Reac
     .eq("id", user.id)
     .maybeSingle();
 
-  const incomplete = !profile?.onboarding_complete;
+  const isParent = profile?.account_type === "parent";
+  const { data: billing, error: billingError } = await supabase.from("schools").select("contact_person, afm, address, city, postal_code, mobile, legal_name, doy, phone, contact_email").eq("id", user.id).maybeSingle();
+  const incomplete = !billingError && !(isParent ? parentBillingComplete(billing) : schoolBillingComplete(billing));
 
   return (
     <div className="min-h-[calc(100vh-3.5rem)] bg-white">
@@ -67,7 +74,7 @@ export default async function AccountLayout({ children }: { children: React.Reac
           <div className="mx-auto max-w-6xl px-4 sm:px-6 py-3 flex items-center justify-between gap-4">
             <p className="text-sm text-white/80">
               <span className="font-bold text-[#c8ff00]">Συμπληρώστε το προφίλ σας</span>
-              {" "}— Χρειαζόμαστε τα στοιχεία του φροντιστηρίου σας για να μπορούν να εκδοθούν παραστατικά.
+              {" "}— {isParent ? "Χρειαζόμαστε τα στοιχεία σας για την έκδοση παραστατικών." : "Χρειαζόμαστε τα στοιχεία του φροντιστηρίου σας για να μπορούν να εκδοθούν παραστατικά."}
             </p>
             <Link href="/account/profile"
               className="flex-shrink-0 text-xs font-black uppercase tracking-wider text-[#7c00d0] bg-white hover:bg-white/90 px-3 py-1.5 rounded-full transition-colors">

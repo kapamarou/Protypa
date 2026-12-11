@@ -582,9 +582,9 @@ function pickColor(seed: string): string {
 
 function SubjectTab({ href, active, label }: { href: string; active: boolean; label: string }) {
   return (
-    <Link href={href}
+    <Link href={href} aria-current={active ? "page" : undefined}
       className={`px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer not-first:border-l border-ink/15 ${
-        active ? "bg-ink text-white" : "text-ink/55 hover:text-ink"
+        active ? "bg-ink text-white!" : "text-ink/55 hover:text-ink"
       }`}>
       {label}
     </Link>

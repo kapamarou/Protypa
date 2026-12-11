@@ -22,12 +22,12 @@ export default async function PapersPage() {
       {papers.length === 0 ? (
         <div className="rounded-3xl border-2 border-dashed border-ink/15 p-12 flex flex-col items-center text-center gap-4">
           <div className="font-display text-5xl text-ink/10">∅</div>
-          <p className="text-ink/50 text-sm max-w-xs leading-relaxed">{el.account.noPackages}</p>
+          <p className="text-ink/75 text-sm max-w-xs leading-relaxed">Δεν υπάρχουν διαθέσιμα θέματα σε αυτή τη λίστα. Για τα τρέχοντα διαγωνίσματα και το εκπαιδευτικό υλικό, μεταβείτε στα Διαγωνίσματα.</p>
           <Link
-            href="/paketa"
+            href="/account/grading"
             className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#FDFFFC] text-[#056ef5] border-2 border-[#056ef5] font-black uppercase tracking-wider text-xs hover:bg-[#056ef5]/5 hover:-translate-y-0.5 transition-all"
           >
-            {el.nav.packages} →
+            Διαγωνίσματα →
           </Link>
         </div>
       ) : (
