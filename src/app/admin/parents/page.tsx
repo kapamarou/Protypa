@@ -16,6 +16,7 @@ export default async function AdminParentsPage() {
     .from("profiles")
     .select("id, full_name, created_at, onboarding_complete")
     .eq("account_type", "parent")
+    .eq("is_admin", false)
     .order("created_at", { ascending: false })
     .limit(2000); // F4: bound the query; add cursor UI if parents exceed this.
 
@@ -125,7 +126,7 @@ export default async function AdminParentsPage() {
                     <td className="px-5 py-4 whitespace-nowrap">
                       <Link href={`/admin/parents/${p.id}/receipts`} className="!text-[#c8ff00] text-xs font-bold">Διαχείριση →</Link>
                     </td>
-                    <td className="px-5 py-4 whitespace-nowrap"><Link href={`/admin/parents/${p.id}`} className="!text-[#c8ff00] text-xs font-bold hover:underline">Επεξεργασία →</Link></td>
+                    <td className="px-5 py-4 whitespace-nowrap"><Link href={`/admin/parents/${p.id}`} className="!text-[#c8ff00] text-xs font-bold hover:underline">Προβολή καρτέλας →</Link></td>
                   </tr>
                 );
               })}

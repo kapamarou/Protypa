@@ -29,6 +29,9 @@ const EMPTY_FORM: FormState = {
 
 export default function AdminSimulationsPage() {
   const [simulations, setSimulations] = useState<Simulation[]>([]);
+  const [parentSelection, setParentSelection] = useState<string[]>([]);
+  const [selectionSaving, setSelectionSaving] = useState(false);
+  const [selectionMessage, setSelectionMessage] = useState("");
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
@@ -38,12 +41,28 @@ export default function AdminSimulationsPage() {
 
   const load = useCallback(async () => {
     const supabase = createSupabaseBrowserClient();
-    const { data } = await supabase.from("simulations").select("*").order("number");
+    const { data, error } = await supabase.from("simulations").select("*").order("number");
+    if (error) { setSelectionMessage(error.message); setLoading(false); return; }
+    setParentSelection((data ?? []).filter(s => s.parent_access_slot != null).map(s => s.id));
     setSimulations((data as Simulation[]) ?? []);
     setLoading(false);
   }, []);
 
   useEffect(() => { load(); }, [load]);
+
+  async function saveParentSelection() {
+    if (parentSelection.length !== 5) return;
+    setSelectionSaving(true);
+    setSelectionMessage("");
+    try {
+      const supabase = createSupabaseBrowserClient();
+      const { error } = await supabase.rpc("set_parent_exam_selection", { p_ids: parentSelection });
+      setSelectionMessage(error ? error.message : "Η επιλογή αποθηκεύτηκε.");
+      if (!error) await load();
+    } catch {
+      setSelectionMessage("Αποτυχία αποθήκευσης. Δοκιμάστε ξανά.");
+    } finally { setSelectionSaving(false); }
+  }
 
   function set<K extends keyof FormState>(key: K, val: FormState[K]) {
     setForm((prev) => ({ ...prev, [key]: val }));
@@ -154,6 +173,24 @@ export default function AdminSimulationsPage() {
           </button>
         </div>
       </div>
+
+      <section className="rounded-2xl border border-white/20 bg-white/5 p-5 space-y-3">
+        <h2 className="font-bold text-white">Διαγωνίσματα γονέων — {parentSelection.length}/5</h2>
+        <p className="text-sm text-white/80">Επιλέξτε τα πέντε διαγωνίσματα για όλους τους γονείς. Τα φροντιστήρια διατηρούν πρόσβαση σε όλα τα δημοσιευμένα διαγωνίσματα.</p>
+        <div className="grid sm:grid-cols-2 gap-2">
+          {simulations.map(sim => <label key={sim.id} className="flex items-center gap-3 text-white text-sm">
+            <input type="checkbox" checked={parentSelection.includes(sim.id)}
+              disabled={selectionSaving || (!parentSelection.includes(sim.id) && parentSelection.length >= 5)}
+              onChange={e => setParentSelection(old => e.target.checked ? [...old, sim.id] : old.filter(id => id !== sim.id))} />
+            {sim.number}. {sim.title}{!sim.is_published && " (μη δημοσιευμένο)"}
+          </label>)}
+        </div>
+        <button type="button" disabled={loading || selectionSaving || parentSelection.length !== 5}
+          onClick={saveParentSelection} className="rounded-full bg-[#056ef5] px-5 py-2 text-white font-bold text-sm disabled:opacity-40">
+          {selectionSaving ? "Αποθήκευση…" : "Αποθήκευση επιλογής"}
+        </button>
+        {selectionMessage && <p role="status" className="text-sm text-white">{selectionMessage}</p>}
+      </section>
 
       {/* Create / Edit form */}
       {showForm && (

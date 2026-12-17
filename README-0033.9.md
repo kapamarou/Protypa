@@ -1,0 +1,7 @@
+# 0033.9 — Exam Access Control
+
+Apply to staging first. Back up the database. Copy src/app/admin/simulations/page.tsx into the project (preserve 0033.8 changes). Apply supabase/migrations/0036_parent_exam_access.sql once using Supabase SQL Editor or the existing migration workflow. Deploy the updated app and immediately open /admin/simulations, select exactly five existing exams and save. Until this selection is saved, parents see no exams. Do not apply to production until staging passes.
+
+Only published selected exams are visible to parents. Existing publication, date and package rules remain. The five slots are unique and constrained to 1–5. Selection replacement is transactional and admin-only. Existing grades are not deleted; deselected parent exam grades are hidden by RLS until selected again. Existing signed PDF URLs may remain valid until expiry. The existing exam creation workflow is unchanged (ten total exams is an operational assumption, not a new database cap).
+
+QA: select 1,4,5,6,7 (example); verify reload persistence; sixth checkbox disabled; save disabled with four; parent sees exactly the selected published exams in grading/dashboard; school sees all ten published exams; direct grading and PDF URLs for excluded exams denied; direct Supabase queries and grade writes for excluded exams denied; non-admin RPC denied; change selection and verify both accounts; verify receipts and profile still work; npm run build. SQL and live RLS have not been executed in this environment. TypeScript syntax transpilation only, not full typecheck/build.
