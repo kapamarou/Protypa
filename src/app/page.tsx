@@ -176,7 +176,7 @@ function ProblemSolution() {
             ))}
           </div>
 
-          <Link href="#pos-leitourgei" className="mt-8 inline-flex items-center gap-3 rounded-full bg-[#c8ff00] px-7 py-4 text-sm font-black uppercase tracking-wider text-ink transition hover:-translate-y-0.5 hover:shadow-[0_12px_30px_rgba(200,255,0,.2)]">
+          <Link href="/demo" className="mt-8 inline-flex items-center gap-3 rounded-full bg-[#c8ff00] px-7 py-4 text-sm font-black uppercase tracking-wider text-ink transition hover:-translate-y-0.5 hover:shadow-[0_12px_30px_rgba(200,255,0,.2)]">
             Δείτε πώς λειτουργεί <span aria-hidden="true">→</span>
           </Link>
         </div>

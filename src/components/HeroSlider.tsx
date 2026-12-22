@@ -10,7 +10,7 @@ const slides = [
     text: "Οργανώστε την ύλη, πραγματοποιήστε διαγωνίσματα προσομοίωσης και δείτε με ακρίβεια την πρόοδο, τις αδυναμίες και τις ανάγκες κάθε μαθητή.",
     image: "/hero-dashboard.png",
     imageAlt: "Αναλυτική αναφορά επίδοσης μαθητή στην πλατφόρμα Protupa",
-    primary: { label: "Δείτε πώς λειτουργεί", href: "#pos-leitourgei" },
+    primary: { label: "Δείτε πώς λειτουργεί", href: "/demo" },
     secondary: { label: "Δοκιμάστε δωρεάν το Demo", href: "/demo" },
     theme: "blue",
   },
