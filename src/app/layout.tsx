@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
-import { Noto_Sans } from "next/font/google";
+import "@fontsource/noto-sans/400.css";
+import "@fontsource/noto-sans/700.css";
+import "@fontsource/noto-sans/900.css";
 import "./globals.css";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
@@ -9,12 +11,6 @@ import { JsonLd } from "@/components/JsonLd";
 import { el } from "@/lib/i18n/el";
 import { SITE_URL, OG_IMAGE } from "@/lib/seo";
 
-const notoSans = Noto_Sans({
-  variable: "--font-sans-greek",
-  subsets: ["latin", "greek", "greek-ext"],
-  weight: ["400", "700", "900"],
-  display: "swap",
-});
 
 const SITE_TITLE = `${el.brand.name} · ${el.brand.tagline}`;
 
@@ -83,7 +79,7 @@ export default function RootLayout({
       // which logs a hydration mismatch. This flag is SHALLOW: it silences only
       // mismatches on <html>'s own attributes, NOT real hydration bugs in the page.
       suppressHydrationWarning
-      className={`${notoSans.variable} h-full antialiased`}
+      className="h-full antialiased"
     >
       <body className="min-h-full flex flex-col bg-background text-foreground">
         <JsonLd data={ORGANIZATION_SCHEMA} />
