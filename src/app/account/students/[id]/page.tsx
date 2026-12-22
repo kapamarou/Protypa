@@ -305,7 +305,7 @@ export default async function StudentProfilePage({
 
   return (
     <div className="space-y-8 max-w-5xl print:max-w-none print-area">
-      <div className="flex items-center justify-between gap-4 no-print">
+      <div className="flex items-center justify-between flex-wrap gap-4 no-print">
         <Link href="/account/students" className="text-xs text-ink/45 hover:text-ink transition-colors">
           ← Κατάλογος μαθητών
         </Link>

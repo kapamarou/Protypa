@@ -150,6 +150,7 @@ h1, h2, h3, h4, p, span, li, td, th {
   }
   /* Avoid splitting cards mid-page when possible */
   section, article, .border { break-inside: avoid; }
+  .print-area .ai-report { break-inside: auto; break-before: page; }
   /* Show URLs inline for clarity */
   a[href]::after { content: ""; }
 }

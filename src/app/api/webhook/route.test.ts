@@ -6,7 +6,7 @@ import { createSupabaseServiceClient } from '@/lib/supabase/server'
 import { POST } from './route'
 
 const SESSION_CREATED = 1_700_000_000 // fixed Unix seconds
-const YEAR_MS = 365 * 86_400_000
+
 
 function completed(paymentStatus: string, type = 'checkout.session.completed') {
   return {
@@ -114,7 +114,7 @@ describe('POST /api/webhook', () => {
     expect(res.status).toBe(200)
     expect(admin._upsert).toHaveBeenCalledTimes(1)
     const [row, options] = admin._upsert.mock.calls[0]
-    expect(row.expires_at).toBe(new Date(SESSION_CREATED * 1000 + YEAR_MS).toISOString())
+    expect(row.expires_at).toBe('2024-05-31T20:59:59.999Z')
     expect(row.payment_intent).toBe('pi_1')
     // B4: insert-or-ignore so a re-delivery never overwrites/shifts the window.
     expect(options).toEqual({ onConflict: 'stripe_session_id', ignoreDuplicates: true })
