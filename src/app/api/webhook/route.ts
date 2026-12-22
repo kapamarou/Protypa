@@ -78,6 +78,7 @@ async function provision(session: Stripe.Checkout.Session): Promise<Outcome> {
       user_id: userId,
       package_id: packageId,
       stripe_session_id: session.id,
+      purchased_at: new Date(anchorMs).toISOString(),
       payment_intent: piId(session.payment_intent),
       expires_at: expiresAt,
     },

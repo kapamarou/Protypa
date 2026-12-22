@@ -115,6 +115,7 @@ describe('POST /api/webhook', () => {
     expect(admin._upsert).toHaveBeenCalledTimes(1)
     const [row, options] = admin._upsert.mock.calls[0]
     expect(row.expires_at).toBe('2024-05-31T20:59:59.999Z')
+    expect(row.purchased_at).toBe(new Date(SESSION_CREATED * 1000).toISOString())
     expect(row.payment_intent).toBe('pi_1')
     // B4: insert-or-ignore so a re-delivery never overwrites/shifts the window.
     expect(options).toEqual({ onConflict: 'stripe_session_id', ignoreDuplicates: true })
