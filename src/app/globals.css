@@ -1,6 +1,7 @@
 @import "tailwindcss";
 
 :root {
+  --font-sans-greek: "Noto Sans";
   --background: #056ef5;
   --foreground: #1b1b1b;
   --ink: #1b1b1b;
@@ -150,6 +151,7 @@ h1, h2, h3, h4, p, span, li, td, th {
   }
   /* Avoid splitting cards mid-page when possible */
   section, article, .border { break-inside: avoid; }
+  .print-area .ai-report { break-inside: auto; break-before: page; }
   /* Show URLs inline for clarity */
   a[href]::after { content: ""; }
 }

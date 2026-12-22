@@ -18,6 +18,7 @@ const NAV_ITEMS: AdminNavItem[] = [
   { href: "/admin/simulations", label: "Διαγωνίσματα" },
   { href: "/admin/news", label: "Νέα" },
   { href: "/admin/packages", label: "Πακέτα" },
+  { href: "/admin/subscriptions", label: "Συνδρομές" },
 ];
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {

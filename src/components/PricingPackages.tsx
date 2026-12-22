@@ -108,7 +108,7 @@ export default function PricingPackages() {
             Επιλέξτε το πακέτο που <span className="text-[#7c00d0]">σας ταιριάζει.</span>
           </h2>
           <p className="mx-auto mt-5 max-w-2xl text-ink/55">
-            Ξεκάθαρες ετήσιες επιλογές για γονείς και φροντιστήρια προετοιμασίας.
+            Επιλογές ανά εξεταστική περίοδο για γονείς και φροντιστήρια προετοιμασίας.
           </p>
         </div>
 
@@ -125,7 +125,7 @@ export default function PricingPackages() {
 
               <div className="relative mt-7 flex flex-wrap items-end gap-3 rounded-2xl bg-[#f5efff] p-5">
                 <span className="font-display text-5xl leading-none text-[#7c00d0] md:text-6xl">50,00 €</span>
-                <span className="pb-1 text-[11px] font-bold text-ink/45">+ 24% ΦΠΑ / έτος</span>
+                <span className="pb-1 text-[11px] font-bold text-ink/45">+ 24% ΦΠΑ / περίοδο</span>
               </div>
 
               <ul className="relative mt-7 space-y-3.5">
@@ -171,7 +171,7 @@ export default function PricingPackages() {
 
               <div className="relative mt-5 flex flex-wrap items-end gap-3 rounded-2xl bg-[#eaf3ff] p-5">
                 <span className="font-display text-4xl leading-none text-[#056ef5] sm:text-5xl md:text-6xl">{schoolPlan.price}</span>
-                <span className="pb-1 text-[11px] font-bold text-ink/45">+ 24% ΦΠΑ / έτος</span>
+                <span className="pb-1 text-[11px] font-bold text-ink/45">+ 24% ΦΠΑ / περίοδο</span>
               </div>
 
               <ul className="relative mt-7 space-y-3.5">

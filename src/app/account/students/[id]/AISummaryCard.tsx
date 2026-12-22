@@ -37,20 +37,21 @@ export default function AISummaryCard({
     : null;
 
   return (
-    <section className="no-print">
-      <div className="flex items-baseline justify-between mb-3">
+    <section className={summary ? "ai-report" : "no-print"}>
+      <div className="flex flex-wrap gap-2 items-center justify-between mb-3">
         <h2 className="text-[11px] font-semibold tracking-wider uppercase text-ink/55">ΑΙ Ανάλυση Μαθητή</h2>
         {summary && !loading && (
           <button
             onClick={generate}
-            className="text-[11px] text-ink/45 hover:text-ink transition-colors"
+            className="no-print rounded-full bg-[#7200bf] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#55008f] cursor-pointer"
           >
-            Ανανέωση ↺
+            ↻ Ανανέωση ανάλυσης AI
           </button>
         )}
       </div>
 
-      <div className="border border-ink/10 rounded-md p-5">
+      {summary && <div className="hidden print:block whitespace-pre-wrap [overflow-wrap:anywhere] text-sm leading-relaxed">{summary}</div>}
+      <div className="no-print border border-ink/10 rounded-md p-5">
         {loading ? (
           <div className="flex items-center gap-3 py-6 text-sm text-ink/55">
             <svg className="animate-spin w-4 h-4 flex-shrink-0" viewBox="0 0 24 24" fill="none">

@@ -37,6 +37,10 @@ export default function DemoPage() {
           <p className="mt-3 text-base text-white/70 max-w-2xl leading-relaxed">
             Σημειώστε τις λάθος απαντήσεις της Μαρίας με ένα ✕ — μετά την υποβολή, θα δείτε ακριβώς πώς εμφανίζονται τα στατιστικά κάθε μαθητή στον λογαριασμό σας.
           </p>
+          <a href="/protupa-ai-demo.pdf" target="_blank" rel="noopener noreferrer"
+            className="mt-5 inline-flex rounded-full bg-[#c8ff00] px-5 py-3 text-sm font-bold text-ink hover:bg-white">
+            Δείτε δείγμα ανάλυσης AI (PDF) ↗
+          </a>
         </div>
       </section>
 

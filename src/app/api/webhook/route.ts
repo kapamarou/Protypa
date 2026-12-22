@@ -1,3 +1,4 @@
+import { examExpiry } from "@/lib/exam-season";
 import { NextResponse } from "next/server";
 import { getStripe } from "@/lib/stripe";
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
@@ -68,7 +69,7 @@ async function provision(session: Stripe.Checkout.Session): Promise<Outcome> {
   }
   const anchorMs = (session.created ?? 0) * 1000;
   if (!anchorMs) return { status: "reject", error: "session.created missing" };
-  const expiresAt = new Date(anchorMs + durationDays * 86_400_000).toISOString();
+  const expiresAt = durationDays === 365 ? examExpiry(anchorMs) : new Date(anchorMs + durationDays * 86_400_000).toISOString();
 
   // B1/B4: insert-or-IGNORE on the unique stripe_session_id. A re-delivered
   // event must never overwrite (and thus never shift) an already-provisioned row.
@@ -77,6 +78,7 @@ async function provision(session: Stripe.Checkout.Session): Promise<Outcome> {
       user_id: userId,
       package_id: packageId,
       stripe_session_id: session.id,
+      purchased_at: new Date(anchorMs).toISOString(),
       payment_intent: piId(session.payment_intent),
       expires_at: expiresAt,
     },

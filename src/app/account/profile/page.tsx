@@ -219,7 +219,7 @@ export default function ProfilePage() {
                     <div>
                       <div className="text-sm font-bold text-ink">{ap.pkg.name_el}</div>
                       <div className="text-xs text-ink/50 mt-0.5">
-                        Λήγει {new Date(ap.expires_at).toLocaleDateString("el-GR", { day: "numeric", month: "long", year: "numeric" })}
+                        Λήγει {new Date(ap.expires_at).toLocaleDateString("el-GR", { timeZone: "Europe/Athens", day: "numeric", month: "long", year: "numeric" })}
                       </div>
                     </div>
                     <span className="flex-shrink-0 inline-flex items-center px-2.5 py-1 rounded-full bg-green-100 text-green-800 text-[10px] font-black uppercase tracking-wider">
